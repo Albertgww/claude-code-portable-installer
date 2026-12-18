@@ -38,7 +38,7 @@ font-size:18px;font-weight:600;text-align:center;text-decoration:none;margin:12p
 a.btn{{background:#d97757;color:#fff}}
 button{{background:#e8e8ee;color:#16171d}}
 textarea{{width:100%;box-sizing:border-box;height:96px;padding:12px;border-radius:12px;border:1px solid #2c2f3a;
-background:#101116;color:#e8e8ee;font:15px monospace}}
+background:#101116;color:#e8e8ee;font:16px monospace;-webkit-user-select:text;user-select:text}}
 #s{{min-height:1.4em;text-align:center;color:#9a9caa}}
 .ok{{color:#5fbf7f!important}}.err{{color:#e06c6c!important}}
 ol{{color:#9a9caa;padding-left:20px;line-height:1.5}}
@@ -57,16 +57,15 @@ const looksComplete=v=>v.length>=20&&v.includes('#');
 async function send(){{const v=c.value.trim();if(!v){{s.textContent='Paste the code first.';return}}
 if(busy||v===last)return;busy=true;last=v;b.disabled=true;s.className='';s.textContent='Sending...';
 try{{const r=await fetch('{token}/code',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify({{code:v}})}});
-const j=await r.json();s.className=j.ok?'ok':'err';s.textContent=j.message;if(!j.ok){{last='';c.select();}}}}
+const j=await r.json();s.className=j.ok?'ok':'err';s.textContent=j.message;if(!j.ok){{last='';}}}}
 catch(e){{s.className='err';s.textContent='Could not reach the PC.';last='';}}
 busy=false;b.disabled=false;}}
 b.onclick=send;
 c.addEventListener('paste',()=>setTimeout(send,30));
 c.addEventListener('input',()=>{{if(looksComplete(c.value.trim()))send();}});
-// Coming back from the sign-in tab: put the cursor in the box, ready for a long-press Paste.
-const ready=()=>{{if(!document.hidden&&!busy){{c.focus();s.className='';if(!s.textContent)s.textContent='Long-press the box and tap Paste.';}}}};
-document.addEventListener('visibilitychange',ready);window.addEventListener('focus',ready);
-document.getElementById('a').addEventListener('click',()=>{{s.textContent='';}});
+// No programmatic focus: iOS Safari then fails to show the Paste callout. Just show a hint.
+document.addEventListener('visibilitychange',()=>{{if(!document.hidden&&!busy&&!c.value)
+{{s.className='';s.textContent='Tap the box, then tap Paste.';}}}});
 </script></body></html>"""
 
 
