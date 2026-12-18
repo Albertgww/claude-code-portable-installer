@@ -44,7 +44,7 @@ A single Windows `.exe` you can carry on a USB drive to install and launch
    exe is unsigned: click **More info > Run anyway** (verify the SHA-256 first).
 3. It installs Claude Code automatically (skipped if already installed).
 4. Scan the QR code, sign in on your phone, type the code shown into the app.
-5. Claude Code opens in a terminal and the window closes. The window has only the QR code and the code box; errors show inside the QR area (click to retry).
+5. Claude Code opens in a terminal and the window closes. The window is borderless and centered, with no title bar, icon or taskbar button: only the QR code and the code box. Errors show inside the QR area (click to retry). Esc closes it; drag it by the dark edge.
 
 Requirements on the target PC: Windows 10 1809+ (x64), internet access,
 PowerShell (built in). Git for Windows is optional (Claude Code uses PowerShell
@@ -110,5 +110,6 @@ build.ps1                    one-command build
 ## License
 
 MIT
+
 
 

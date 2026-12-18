@@ -1,4 +1,4 @@
-"""Minimal window: a QR code and a text box, nothing else.
+﻿"""Minimal window: a QR code and a text box, nothing else.
 
 Flow: install Claude Code (official installer, skipped if present) ->
 show the official sign-in link as a QR code -> user types the code from their
@@ -35,7 +35,7 @@ ERR = "#e06c6c"
 FONT = "Segoe UI" if sys.platform.startswith("win") else "Helvetica"
 MONO = "Consolas" if sys.platform.startswith("win") else "Menlo"
 QR_SIZE = 300
-PLACEHOLDER = "Code from your phone, then Enter"
+
 
 
 def enable_dpi_awareness() -> None:
@@ -65,13 +65,18 @@ class App:
         self.retry: Optional[Callable[[], None]] = None
         self.ready_for_code = False
 
-        root.title(APP_NAME)
+        root.title(APP_NAME)  # Taskbar only; the window has no title bar.
         root.configure(bg=BG)
         root.resizable(False, False)
+        root.overrideredirect(True)  # Borderless: no header, no icon, no text.
         root.protocol("WM_DELETE_WINDOW", self._on_close)
+        root.bind("<Escape>", lambda _e: self._on_close())
 
         frame = tk.Frame(root, bg=BG, padx=18, pady=18)
         frame.pack()
+        # Drag the window by its dark edge.
+        frame.bind("<ButtonPress-1>", self._drag_start)
+        frame.bind("<B1-Motion>", self._drag_move)
         self.canvas = tk.Canvas(frame, width=QR_SIZE, height=QR_SIZE, bg="#ffffff", highlightthickness=0,
                                 cursor="arrow")
         self.canvas.pack()
@@ -80,16 +85,35 @@ class App:
         self.entry_border = tk.Frame(frame, bg=MUTED, padx=1, pady=1)
         self.entry_border.pack(fill="x", pady=(14, 0))
         self.code_var = tk.StringVar()
-        self.entry = tk.Entry(self.entry_border, textvariable=self.code_var, bg=FIELD, fg=MUTED,
+        self.entry = tk.Entry(self.entry_border, textvariable=self.code_var, bg=FIELD, fg=TEXT,
                               insertbackground=TEXT, relief="flat", font=(MONO, 11), justify="center")
         self.entry.pack(fill="x", ipady=8)
         self.entry.bind("<Return>", lambda _e: self.submit_code())
-        self.entry.bind("<FocusIn>", lambda _e: self._clear_placeholder())
-        self.entry.bind("<FocusOut>", lambda _e: self._show_placeholder())
-        self._show_placeholder()
 
+        self._center_and_show()
         self._poll_events()
         self.start()
+
+    def _center_and_show(self) -> None:
+        self.root.update_idletasks()
+        w, h = self.root.winfo_reqwidth(), self.root.winfo_reqheight()
+        x = (self.root.winfo_screenwidth() - w) // 2
+        y = (self.root.winfo_screenheight() - h) // 2
+        # Re-map so the position applies to the borderless window.
+        self.root.withdraw()
+        self.root.geometry(f"{w}x{h}+{x}+{y}")
+        self.root.deiconify()
+        # Borderless windows have no taskbar button, so keep it on top to stay findable.
+        self.root.attributes("-topmost", True)
+        self.root.lift()
+        self.root.focus_force()
+
+    def _drag_start(self, event: tk.Event) -> None:
+        self._drag_offset = (event.x_root - self.root.winfo_x(), event.y_root - self.root.winfo_y())
+
+    def _drag_move(self, event: tk.Event) -> None:
+        dx, dy = self._drag_offset
+        self.root.geometry(f"+{event.x_root - dx}+{event.y_root - dy}")
 
     # ------------------------------------------------------------- plumbing
     def _poll_events(self) -> None:
@@ -102,16 +126,6 @@ class App:
 
     def ui(self, fn: Callable[[], None]) -> None:
         self.events.put(fn)
-
-    def _show_placeholder(self) -> None:
-        if not self.code_var.get():
-            self.entry.configure(fg=MUTED)
-            self.code_var.set(PLACEHOLDER)
-
-    def _clear_placeholder(self) -> None:
-        if self.code_var.get() == PLACEHOLDER:
-            self.code_var.set("")
-        self.entry.configure(fg=TEXT)
 
     def message(self, text: str, error: bool = False) -> None:
         """Draw status text inside the QR area."""
@@ -202,7 +216,7 @@ class App:
 
     def submit_code(self) -> None:
         code = self.code_var.get().strip()
-        if not self.ready_for_code or not code or code == PLACEHOLDER or self.login is None:
+        if not self.ready_for_code or not code or self.login is None:
             return
         try:
             self.login.submit_code(code)
