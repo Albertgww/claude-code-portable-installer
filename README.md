@@ -43,7 +43,7 @@ A single Windows `.exe` you can carry on a USB drive to install and launch
 2. On the target PC, double-click it. Windows SmartScreen may warn because the
    exe is unsigned: click **More info > Run anyway** (verify the SHA-256 first).
 3. It installs Claude Code automatically (skipped if already installed).
-4. Scan the QR code, sign in on your phone, type the code shown into the app.
+4. Scan the QR code. It opens a small page served by the PC over Wi-Fi: tap **Sign in** (Anthropic's official page), copy the code it shows, paste it on the page, tap **Send to PC**. No typing on the PC. (Phone and PC must be on the same network; Windows may ask once to allow the app through the firewall. Click the QR to switch to the plain sign-in link and type the code in the box instead.)
 5. Claude Code opens in a terminal and the window closes. The window is borderless and centered, with no title bar, icon or taskbar button: only the QR code and the code box. Errors show inside the QR area (click to retry). Esc closes it; drag it by the dark edge.
 
 Requirements on the target PC: Windows 10 1809+ (x64), internet access,
@@ -90,6 +90,7 @@ claude_portable/
   launcher.py                open Claude Code or its login in a terminal
   auth_flow.py               QR sign-in: drives claude auth login, no local browser
   onboarding.py              pre-sets theme / onboarding flags
+  phone_relay.py             Wi-Fi page: paste the code on the phone, sent to the PC
   cleanup.py                 install record, safe cleanup, USB watcher
   process_utils.py           hidden subprocesses, PATH refresh, output streaming
   paths.py                   host-side data folder, logging
@@ -110,6 +111,8 @@ build.ps1                    one-command build
 ## License
 
 MIT
+
+
 
 
 

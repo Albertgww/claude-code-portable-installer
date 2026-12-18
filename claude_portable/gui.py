@@ -22,6 +22,7 @@ import qrcode
 from . import APP_NAME, installer, launcher, onboarding, paths
 from .auth_flow import LoginSession
 from .cleanup import InstallRecord
+from .phone_relay import PhoneRelay
 from .platform_detect import PlatformInfo, detect_platform
 
 log = logging.getLogger(__name__)
@@ -64,6 +65,9 @@ class App:
         self.login: Optional[LoginSession] = None
         self.retry: Optional[Callable[[], None]] = None
         self.ready_for_code = False
+        self.relay: Optional[PhoneRelay] = None
+        self.qr_targets: list[str] = []  # [phone page, direct sign-in link]; click QR to switch
+        self.pending: Optional[dict] = None  # code sent from the phone, awaiting Claude Code's verdict
 
         root.title(APP_NAME)  # Taskbar only; the window has no title bar.
         root.configure(bg=BG)
@@ -80,7 +84,7 @@ class App:
         self.canvas = tk.Canvas(frame, width=QR_SIZE, height=QR_SIZE, bg="#ffffff", highlightthickness=0,
                                 cursor="arrow")
         self.canvas.pack()
-        self.canvas.bind("<Button-1>", lambda _e: self.retry() if self.retry else None)
+        self.canvas.bind("<Button-1>", lambda _e: self._on_canvas_click())
 
         self.entry_border = tk.Frame(frame, bg=MUTED, padx=1, pady=1)
         self.entry_border.pack(fill="x", pady=(14, 0))
@@ -178,7 +182,7 @@ class App:
         self.message("Getting sign-in link...")
         session = LoginSession(
             self.status.path,
-            on_url=lambda url: self.ui(lambda: self._show_qr(url)),
+            on_url=lambda url: self.ui(lambda: self._got_link(url)),
             on_output=lambda line: self.ui(lambda: self._login_output(line)),
             on_done=lambda code: self.ui(lambda: self._login_done(session, code)),
         )
@@ -187,6 +191,38 @@ class App:
             session.start()
         except OSError as exc:
             self.fail(f"Could not start sign-in: {exc}", self.start_login)
+
+    def _got_link(self, auth_url: str) -> None:
+        """Prefer a QR for the phone page (paste instead of type); fall back to the direct link."""
+        if self.relay:
+            self.relay.stop()
+        self.relay = PhoneRelay(auth_url, self._code_from_phone)
+        self.qr_targets = [self.relay.url, auth_url] if self.relay.start() else [auth_url]
+        self._show_qr(self.qr_targets[0])
+
+    def _on_canvas_click(self) -> None:
+        if self.retry:
+            self.retry()
+        elif self.ready_for_code and len(self.qr_targets) > 1:
+            self.qr_targets.reverse()
+            self._show_qr(self.qr_targets[0])
+
+    def _code_from_phone(self, code: str) -> tuple[bool, str]:
+        """Runs on the relay thread: pass the code to Claude Code and wait for the result."""
+        if self.pending is not None:
+            return False, "Already checking a code. Wait a moment."
+        done = threading.Event()
+        self.pending = {"event": done, "result": (False, "No answer from Claude Code. Try again.")}
+        self.ui(lambda: self._submit(code))
+        done.wait(30)
+        result = self.pending["result"] if self.pending else (False, "Try again.")
+        self.pending = None
+        return result
+
+    def _resolve_pending(self, ok: bool, message: str) -> None:
+        if self.pending is not None:
+            self.pending["result"] = (ok, message)
+            self.pending["event"].set()
 
     def _show_qr(self, url: str) -> None:
         self.canvas.delete("all")
@@ -208,6 +244,7 @@ class App:
         lower = line.lower()
         if any(w in lower for w in ("doesn't", "invalid", "error", "failed", "expired", "wrong")):
             self._mark_entry(error=True)
+            self._resolve_pending(False, "That code didn't work. Copy the whole code again and resend.")
 
     def _mark_entry(self, error: bool) -> None:
         self.entry_border.configure(bg=ERR if error else MUTED)
@@ -215,12 +252,16 @@ class App:
             self.entry.select_range(0, "end")
 
     def submit_code(self) -> None:
-        code = self.code_var.get().strip()
+        self._submit(self.code_var.get().strip())
+
+    def _submit(self, code: str) -> None:
         if not self.ready_for_code or not code or self.login is None:
+            self._resolve_pending(False, "The PC is not ready for a code yet.")
             return
         try:
             self.login.submit_code(code)
         except (RuntimeError, OSError) as exc:
+            self._resolve_pending(False, "Sign-in expired on the PC. Scan the new QR code.")
             self.fail(str(exc), self.start_login)
             return
         self.entry_border.configure(bg=ACCENT)
@@ -229,8 +270,10 @@ class App:
         if session is not self.login:
             return
         if exit_code == 0:
+            self._resolve_pending(True, "Signed in. Claude Code is opening on the PC.")
             self.launch()
         else:
+            self._resolve_pending(False, "Sign-in failed. Scan the new QR code on the PC.")
             self.fail("Sign-in did not finish.", self.start_login)
 
     def launch(self) -> None:
@@ -245,11 +288,14 @@ class App:
         except launcher.LaunchError as exc:
             self.fail(str(exc), self.launch)
             return
-        self.root.after(300, self.root.destroy)
+        # Short delay so the phone page gets its "Signed in" reply first.
+        self.root.after(1500, self._on_close)
 
     def _on_close(self) -> None:
         if self.login:
             self.login.cancel()
+        if self.relay:
+            self.relay.stop()
         self.root.destroy()
 
 
@@ -259,3 +305,4 @@ def run() -> None:
     root = tk.Tk()
     App(root)
     root.mainloop()
+
