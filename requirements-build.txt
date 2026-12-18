@@ -1,0 +1,4 @@
+# Build-time only. The finished .exe needs no Python and no packages.
+pyinstaller>=6.16
+pillow>=11      # generates the icon
+pytest>=8
