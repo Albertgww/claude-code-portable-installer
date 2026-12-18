@@ -1,4 +1,4 @@
-# Claude Code Portable Installer (unofficial)
+﻿# Claude Code Portable Installer (unofficial)
 
 A single Windows `.exe` you can carry on a USB drive to install and launch
 [Claude Code](https://code.claude.com/docs/en/setup) on any Windows computer.
@@ -17,8 +17,9 @@ A single Windows `.exe` you can carry on a USB drive to install and launch
 | Install | Windows: `irm https://claude.ai/install.ps1 \| iex` &nbsp; macOS/Linux/WSL: `curl -fsSL https://claude.ai/install.sh \| bash` |
 | No needless reinstalls | Detects `claude` on PATH or in `%USERPROFILE%\.local\bin` and verifies it with `claude --version` |
 | Progress + errors | Installer output streamed live into the window, staged progress bar, exit codes reported |
-| Launch | Opens Claude Code in a new terminal in the project folder you pick |
-| Sign in | Runs the official `claude auth login` (browser-based Anthropic login). Shows status via `claude auth status` |
+| Launch | Opens Claude Code in a new terminal, ready to use |
+| Sign in | Runs the official `claude auth login --claudeai` (Claude subscription, no method picker). The sign-in link is shown as a **QR code** and is never opened in a browser on the PC. Scan it, sign in on your phone, type the code back |
+| No first-run questions | Adds `"theme": "dark"` and `"hasCompletedOnboarding": true` to `~/.claude.json` only if missing. The folder-trust safety prompt is kept |
 | Updates | Runs the official `claude update` |
 | Portable | Runs straight from the USB. PyInstaller unpacks to the host's `%TEMP%` (never the USB); logs go to `%LOCALAPPDATA%\ClaudePortableInstaller` |
 | Optional cleanup | Manual button, or automatic when the USB drive is removed |
@@ -41,9 +42,10 @@ A single Windows `.exe` you can carry on a USB drive to install and launch
 1. Copy `ClaudePortable.exe` to the USB drive.
 2. On the target PC, double-click it. Windows SmartScreen may warn because the
    exe is unsigned: click **More info > Run anyway** (verify the SHA-256 first).
-3. Click **Install Claude Code**, then **Launch Claude Code** (or **Sign in**).
-4. Optional: tick cleanup options. Click **Clean up now**, or tick
-   *Run cleanup automatically when the USB drive is removed*.
+3. It installs Claude Code automatically (skipped if already installed).
+4. Scan the QR code, sign in on your phone, type the code shown into the app.
+5. Claude Code opens in a terminal. Optional: **Cleanup options** (bottom right), or tick
+   *Clean up automatically when the USB drive is removed*.
 
 Requirements on the target PC: Windows 10 1809+ (x64), internet access,
 PowerShell (built in). Git for Windows is optional (Claude Code uses PowerShell
@@ -87,6 +89,8 @@ claude_portable/
   platform_detect.py         OS detection + official install command
   installer.py               detect / install / update / auth status
   launcher.py                open Claude Code or its login in a terminal
+  auth_flow.py               QR sign-in: drives claude auth login, no local browser
+  onboarding.py              pre-sets theme / onboarding flags
   cleanup.py                 install record, safe cleanup, USB watcher
   process_utils.py           hidden subprocesses, PATH refresh, output streaming
   paths.py                   host-side data folder, logging
@@ -107,3 +111,4 @@ build.ps1                    one-command build
 ## License
 
 MIT
+
