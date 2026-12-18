@@ -44,19 +44,29 @@ background:#101116;color:#e8e8ee;font:15px monospace}}
 ol{{color:#9a9caa;padding-left:20px;line-height:1.5}}
 </style></head><body><main>
 <ol><li>Tap <b>Sign in</b> and sign in with your Claude account.</li>
-<li>Copy the code shown, come back here, paste it and tap <b>Send to PC</b>.</li></ol>
-<a class="btn" href="{auth_url}" target="_blank" rel="noopener">Sign in</a>
+<li>Copy the code shown and come back here. Paste it: it is sent to the PC at once.</li></ol>
+<a class="btn" id="a" href="{auth_url}" target="_blank" rel="noopener">Sign in</a>
 <textarea id="c" placeholder="Paste code here" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
 <button id="b">Send to PC</button>
 <div id="s"></div>
 </main><script>
 const b=document.getElementById('b'),c=document.getElementById('c'),s=document.getElementById('s');
-b.onclick=async()=>{{const v=c.value.trim();if(!v){{s.textContent='Paste the code first.';return}}
-b.disabled=true;s.className='';s.textContent='Sending...';
+let busy=false,last='';
+// A full code is long and contains '#' (code#state); send as soon as one is pasted.
+const looksComplete=v=>v.length>=20&&v.includes('#');
+async function send(){{const v=c.value.trim();if(!v){{s.textContent='Paste the code first.';return}}
+if(busy||v===last)return;busy=true;last=v;b.disabled=true;s.className='';s.textContent='Sending...';
 try{{const r=await fetch('{token}/code',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify({{code:v}})}});
-const j=await r.json();s.className=j.ok?'ok':'err';s.textContent=j.message;}}
-catch(e){{s.className='err';s.textContent='Could not reach the PC.';}}
-b.disabled=false;}};
+const j=await r.json();s.className=j.ok?'ok':'err';s.textContent=j.message;if(!j.ok){{last='';c.select();}}}}
+catch(e){{s.className='err';s.textContent='Could not reach the PC.';last='';}}
+busy=false;b.disabled=false;}}
+b.onclick=send;
+c.addEventListener('paste',()=>setTimeout(send,30));
+c.addEventListener('input',()=>{{if(looksComplete(c.value.trim()))send();}});
+// Coming back from the sign-in tab: put the cursor in the box, ready for a long-press Paste.
+const ready=()=>{{if(!document.hidden&&!busy){{c.focus();s.className='';if(!s.textContent)s.textContent='Long-press the box and tap Paste.';}}}};
+document.addEventListener('visibilitychange',ready);window.addEventListener('focus',ready);
+document.getElementById('a').addEventListener('click',()=>{{s.textContent='';}});
 </script></body></html>"""
 
 
